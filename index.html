@@ -1,0 +1,1237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>KVASI · Incubator Calendar</title>
+<style>
+  /* ───────────────────────── tokens ───────────────────────── */
+  :root{
+    --bg:        #f4f2ee;
+    --paper:     #ffffff;
+    --ink:       #1a1815;
+    --ink-2:     #524d44;
+    --ink-3:     #8b8478;
+    --line:      #e5e0d6;
+    --line-2:    #d8d2c4;
+    --accent:    #e55a2b;
+    --accent-tint: #fbe6dc;
+    --green:     #2f7a4a;
+    --green-tint:#dfeee4;
+    --amber:     #b07d1a;
+    --amber-tint:#f4ead2;
+    --grey-tint: #ebe7dd;
+    --r-1: 6px;
+    --r-2: 10px;
+    --r-3: 14px;
+    --shadow: 0 1px 0 rgba(0,0,0,.04), 0 4px 24px rgba(20,18,15,.06);
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.04 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  }
+  *{ box-sizing:border-box }
+  html,body{ margin:0; padding:0 }
+  body{
+    font-family: ui-sans-serif, -apple-system, "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    background-image: var(--grain);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "ss01","cv11";
+    line-height:1.45;
+  }
+  ::selection{ background:var(--accent); color:#fff }
+  a{ color:inherit }
+
+  /* ───────────────────────── shell ───────────────────────── */
+  .shell{
+    display:grid;
+    grid-template-columns: 280px 1fr;
+    min-height: 100vh;
+  }
+  aside.sidebar{
+    border-right:1px solid var(--line);
+    padding: 28px 22px 32px;
+    position: sticky; top:0; height:100vh; overflow:auto;
+    background: rgba(255,255,255,.55);
+    backdrop-filter: blur(8px);
+  }
+  main.stage{
+    padding: 28px 36px 80px;
+    max-width: 1600px;
+    width:100%;
+  }
+
+  /* ───────────────────────── header ───────────────────────── */
+  .brand{
+    display:flex; align-items:center; gap:10px;
+    margin-bottom:28px;
+  }
+  .brand .mark{
+    width:30px; height:30px; border-radius:7px;
+    background:var(--accent);
+    display:grid; place-items:center;
+    color:#fff; font-weight:800; font-size:14px;
+    transform: rotate(-4deg);
+  }
+  .brand b{ font-size:15px; letter-spacing:-.01em }
+  .brand small{ display:block; color:var(--ink-3); font-size:11px; letter-spacing:.06em; text-transform:uppercase; margin-top:2px }
+
+  /* ───────────────────────── filters ───────────────────────── */
+  .filter-group{ margin-bottom: 22px }
+  .filter-group h4{
+    font-size:10.5px; letter-spacing:.13em; text-transform:uppercase;
+    color: var(--ink-3); margin: 0 0 10px;
+    font-weight: 600;
+  }
+  .pill-row{ display:flex; flex-wrap:wrap; gap:6px }
+  .pill{
+    --c: var(--ink-2);
+    --bgc: var(--paper);
+    border:1px solid var(--line);
+    background: var(--bgc);
+    color: var(--c);
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+    user-select:none;
+    transition: all .12s ease;
+    line-height: 1;
+  }
+  .pill:hover{ border-color: var(--ink-3) }
+  .pill.on{
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+  .pill[data-tone="accent"].on{ background: var(--accent); border-color: var(--accent) }
+  .pill[data-tone="green"].on{ background: var(--green); border-color: var(--green) }
+  .pill[data-tone="amber"].on{ background: var(--amber); border-color: var(--amber) }
+
+  .search{
+    width:100%;
+    border:1px solid var(--line);
+    background: var(--paper);
+    border-radius: var(--r-2);
+    padding: 9px 12px;
+    font: inherit; font-size:13px;
+    margin-bottom:18px;
+  }
+  .search:focus{ outline:none; border-color: var(--accent) }
+
+  .reset{
+    width:100%; padding: 9px 12px;
+    background: transparent; border:1px dashed var(--line-2);
+    border-radius: var(--r-2);
+    font: inherit; font-size:12px;
+    color: var(--ink-2); cursor:pointer;
+    margin-top: 8px;
+  }
+  .reset:hover{ background: var(--paper); color:var(--ink) }
+
+  .tally{
+    margin-top: 18px;
+    font-size: 11px;
+    color: var(--ink-3);
+    letter-spacing:.04em;
+  }
+  .tally b{ color: var(--ink); font-weight:700 }
+
+  /* ───────────────────────── stage header ───────────────────────── */
+  .stage-head{
+    display:flex; align-items:flex-end; justify-content:space-between;
+    margin-bottom: 28px; gap:20px; flex-wrap:wrap;
+  }
+  .stage-title h1{
+    font-size: clamp(34px, 4.4vw, 56px);
+    line-height: .95;
+    letter-spacing: -.025em;
+    margin: 0 0 8px;
+    font-weight: 700;
+  }
+  .stage-title h1 em{
+    font-style:normal;
+    background: var(--accent);
+    color:#fff;
+    padding: 0 .12em;
+    border-radius: 4px;
+  }
+  .stage-title p{
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 14px;
+    max-width: 60ch;
+  }
+  .view-toggle{
+    display:flex; gap:0;
+    border:1px solid var(--line);
+    border-radius: 999px;
+    overflow:hidden;
+    background: var(--paper);
+  }
+  .view-toggle button{
+    border:0; background:transparent;
+    padding: 9px 16px;
+    font: inherit; font-size:12.5px;
+    color: var(--ink-2); cursor:pointer;
+    letter-spacing: .02em;
+  }
+  .view-toggle button.on{
+    background: var(--ink); color:#fff;
+  }
+
+  /* ───────────────────────── timeline ───────────────────────── */
+  .timeline{
+    background: var(--paper);
+    border:1px solid var(--line);
+    border-radius: var(--r-3);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .timeline-scroll{ overflow-x:auto }
+  .timeline-grid{
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    min-width: 1100px;
+  }
+  .tl-months{
+    grid-column: 2 / 3;
+    display: grid;
+    grid-template-columns: repeat(var(--months), 1fr);
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #faf8f4, #fff);
+    position: sticky; top:0; z-index:2;
+  }
+  .tl-month{
+    border-left:1px solid var(--line);
+    padding: 10px 12px 8px;
+    font-size: 11px;
+    color: var(--ink-3);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  .tl-month b{ color: var(--ink); font-weight:700 }
+  .tl-month.q-mark{ background: #f6f3ec }
+
+  .tl-row{
+    display: contents;
+  }
+  .tl-row .tl-label{
+    border-top:1px solid var(--line);
+    border-right:1px solid var(--line);
+    padding: 14px 16px;
+    font-size: 13px;
+    background: rgba(255,255,255,.85);
+    position: sticky; left:0; z-index:1;
+    display:flex; flex-direction:column; gap:3px;
+    cursor: pointer;
+  }
+  .tl-label .nm{ font-weight:600; letter-spacing:-.01em }
+  .tl-label .meta{ font-size:11px; color: var(--ink-3); display:flex; gap:6px; align-items:center }
+  .tl-label .meta .dot{ width:6px; height:6px; border-radius:99px; background: var(--ink-3) }
+  .tl-label[data-tier="1"] .meta .dot{ background: var(--accent) }
+  .tl-label[data-tier="2"] .meta .dot{ background: var(--amber) }
+  .tl-label[data-tier="3"] .meta .dot{ background: var(--ink-3) }
+
+  .tl-track{
+    border-top:1px solid var(--line);
+    position: relative;
+    height: 56px;
+    display: grid;
+    grid-template-columns: repeat(var(--months), 1fr);
+  }
+  .tl-track .gridcell{
+    border-left: 1px solid var(--line);
+  }
+  .tl-track .today{
+    position:absolute; top:0; bottom:0;
+    width:0; border-left: 1.5px dashed var(--accent);
+    z-index: 3;
+  }
+  .tl-track .today::before{
+    content:"TODAY"; position:absolute; top:6px; left:6px;
+    font-size:9px; letter-spacing:.18em; color: var(--accent); font-weight:700;
+  }
+  .tl-bar{
+    position: absolute;
+    top: 14px; bottom: 14px;
+    background: var(--ink);
+    color:#fff;
+    border-radius: 99px;
+    padding: 0 12px;
+    display:flex; align-items:center;
+    font-size: 11px; font-weight: 600;
+    letter-spacing: .01em;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    cursor:pointer;
+    transition: transform .08s ease, box-shadow .12s ease;
+  }
+  .tl-bar:hover{ transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,.15) }
+  .tl-bar[data-kind="rolling"]{ background: linear-gradient(90deg, var(--ink) 0%, #44403a 50%, transparent 100%); border-radius: 99px 6px 6px 99px }
+  .tl-bar[data-tier="1"]{ background: var(--accent) }
+  .tl-bar[data-tier="2"]{ background: var(--amber) }
+  .tl-bar[data-tier="3"]{ background: var(--ink-3) }
+  .tl-bar[data-kind="point"]{
+    width: 14px; padding:0; height:14px; top:50%; transform: translateY(-50%);
+    border-radius: 99px; border:2.5px solid var(--paper);
+    box-shadow: 0 0 0 1.5px var(--ink);
+  }
+  .tl-bar[data-kind="point"][data-tier="1"]{ box-shadow: 0 0 0 1.5px var(--accent); background: var(--accent) }
+  .tl-bar[data-kind="point"][data-tier="2"]{ box-shadow: 0 0 0 1.5px var(--amber); background: var(--amber) }
+
+  /* ───────────────────────── calendar ───────────────────────── */
+  .cal{
+    background: var(--paper);
+    border:1px solid var(--line);
+    border-radius: var(--r-3);
+    padding: 24px;
+    box-shadow: var(--shadow);
+  }
+  .cal-grid{
+    display:grid; grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+  @media (max-width: 1100px){ .cal-grid{ grid-template-columns: repeat(2,1fr) } }
+  .cal-month{
+    border:1px solid var(--line);
+    border-radius: var(--r-2);
+    padding: 14px;
+    min-height: 140px;
+    background: linear-gradient(180deg, #fff, #fbf9f4);
+    display:flex; flex-direction:column;
+  }
+  .cal-month.today{ border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint) }
+  .cal-month h5{
+    margin: 0 0 10px;
+    font-size: 11px; letter-spacing:.14em; text-transform:uppercase;
+    color: var(--ink-3); font-weight: 700;
+    display:flex; justify-content:space-between;
+  }
+  .cal-month.today h5{ color: var(--accent) }
+  .cal-month h5 span{ color: var(--ink-3); font-weight:500 }
+  .cal-event{
+    display:flex; align-items:flex-start; gap:6px;
+    padding: 5px 0;
+    border-top: 1px dashed var(--line);
+    font-size: 11.5px;
+    cursor:pointer;
+  }
+  .cal-event:first-of-type{ border-top:0 }
+  .cal-event:hover{ color: var(--accent) }
+  .cal-event .marker{
+    width: 5px; height: 5px; border-radius: 99px; background: var(--ink);
+    margin-top: 6px; flex-shrink:0;
+  }
+  .cal-event[data-tier="1"] .marker{ background: var(--accent) }
+  .cal-event[data-tier="2"] .marker{ background: var(--amber) }
+  .cal-event[data-tier="3"] .marker{ background: var(--ink-3) }
+  .cal-event .nm{ font-weight: 600; line-height: 1.3 }
+  .cal-event .det{ color: var(--ink-3); font-size: 10.5px; line-height: 1.3 }
+
+  /* ───────────────────────── list view ───────────────────────── */
+  .list{
+    display:grid; gap: 10px;
+  }
+  .list-row{
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--r-2);
+    padding: 16px 20px;
+    display:grid; grid-template-columns: 30px 1.6fr 1fr 1fr auto; gap:18px;
+    align-items: center;
+    cursor: pointer;
+    transition: border-color .1s ease, transform .08s ease;
+  }
+  .list-row:hover{ border-color: var(--ink-3); transform: translateX(2px) }
+  .list-row .tier-bullet{
+    width: 8px; height: 8px; border-radius: 99px; background: var(--ink-3);
+  }
+  .list-row[data-tier="1"] .tier-bullet{ background: var(--accent) }
+  .list-row[data-tier="2"] .tier-bullet{ background: var(--amber) }
+  .list-row .nm{ font-weight: 600; font-size: 14px; letter-spacing: -.005em }
+  .list-row .nm small{ display:block; color: var(--ink-3); font-weight: 400; font-size:11.5px; margin-top:2px }
+  .list-row .meta{ font-size:12px; color: var(--ink-2) }
+  .list-row .when{
+    font-size: 11.5px; color: var(--ink-3);
+    letter-spacing: .04em;
+  }
+  .list-row .when b{ color: var(--ink); font-weight:600 }
+  .list-row .arrow{ color: var(--ink-3); font-size: 14px }
+
+  /* ───────────────────────── modal ───────────────────────── */
+  .modal-bg{
+    position: fixed; inset:0;
+    background: rgba(20,18,15,.45);
+    backdrop-filter: blur(4px);
+    display:none;
+    align-items: center; justify-content: center;
+    z-index: 99;
+    padding: 30px;
+  }
+  .modal-bg.on{ display:flex }
+  .modal{
+    background: var(--paper);
+    border-radius: var(--r-3);
+    width: 100%; max-width: 620px;
+    padding: 32px 34px;
+    box-shadow: 0 20px 80px rgba(0,0,0,.25);
+    max-height: 85vh; overflow:auto;
+  }
+  .modal h2{ margin: 0 0 4px; font-size: 26px; letter-spacing: -.02em }
+  .modal .sub{ color: var(--ink-3); font-size:13px; margin-bottom: 18px }
+  .modal-grid{
+    display:grid; grid-template-columns: 1fr 1fr; gap:14px;
+    border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+    padding: 16px 0; margin: 14px 0 18px;
+  }
+  .modal-grid .cell h6{
+    margin:0 0 4px;
+    font-size: 10px; letter-spacing:.13em; text-transform:uppercase;
+    color: var(--ink-3); font-weight:600;
+  }
+  .modal-grid .cell p{ margin:0; font-size: 13px; color: var(--ink) }
+  .modal-tags{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom: 16px }
+  .modal-tags .tag{
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: var(--grey-tint);
+    color: var(--ink-2);
+  }
+  .modal-tags .tag[data-tone="accent"]{ background: var(--accent-tint); color: var(--accent) }
+  .modal-tags .tag[data-tone="green"]{ background: var(--green-tint); color: var(--green) }
+  .modal-tags .tag[data-tone="amber"]{ background: var(--amber-tint); color: var(--amber) }
+  .modal p.note{ font-size:13px; line-height: 1.55; color: var(--ink-2) }
+  .modal .close{
+    position: absolute; right: 22px; top: 18px;
+    background: transparent; border: 0; font-size: 22px; cursor: pointer;
+    color: var(--ink-3);
+  }
+  .modal-wrap{ position:relative }
+
+  /* ───────────────────────── empty ───────────────────────── */
+  .empty{
+    text-align:center; padding: 80px 20px;
+    color: var(--ink-3); font-size: 14px;
+  }
+
+  /* ───────────────────────── responsive ───────────────────────── */
+  @media (max-width: 980px){
+    .shell{ grid-template-columns: 1fr }
+    aside.sidebar{
+      position: static; height:auto;
+      border-right: 0; border-bottom: 1px solid var(--line);
+    }
+    main.stage{ padding: 24px 18px 80px }
+  }
+  .hidden{ display:none !important }
+
+  /* legend */
+  .legend{
+    display:flex; gap: 18px; flex-wrap:wrap;
+    margin-top: 12px;
+    font-size:11px; color: var(--ink-3);
+  }
+  .legend span{ display:flex; align-items:center; gap:6px }
+  .legend .sw{ width: 10px; height: 10px; border-radius: 99px; background: var(--ink) }
+  .legend .sw.t1{ background: var(--accent) }
+  .legend .sw.t2{ background: var(--amber) }
+  .legend .sw.t3{ background: var(--ink-3) }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ───────── SIDEBAR ───────── -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="mark">K</div>
+      <div>
+        <b>KVASI</b>
+        <small>Capital · Calendar</small>
+      </div>
+    </div>
+
+    <input class="search" id="q" placeholder="Search programs…" />
+
+    <div class="filter-group">
+      <h4>Tier</h4>
+      <div class="pill-row" data-filter="tier">
+        <button class="pill" data-tone="accent" data-val="1">Tier 1 · Now</button>
+        <button class="pill" data-tone="amber" data-val="2">Tier 2 · Q3</button>
+        <button class="pill" data-val="3">Tier 3 · Defer</button>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <h4>Capital type</h4>
+      <div class="pill-row" data-filter="kind">
+        <button class="pill" data-val="accelerator">Accelerator</button>
+        <button class="pill" data-val="fellowship">Fellowship</button>
+        <button class="pill" data-val="grant">Grant</button>
+        <button class="pill" data-val="vc">VC / Pre-seed</button>
+        <button class="pill" data-val="fund">Funding-only fund</button>
+        <button class="pill" data-val="credits">Credits</button>
+        <button class="pill" data-val="defense">DoD / Defense</button>
+        <button class="pill" data-val="membership">Membership</button>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <h4>Check size (pre-seed)</h4>
+      <div class="pill-row" data-filter="amount">
+        <button class="pill" data-val="xs">≤ $50K</button>
+        <button class="pill" data-val="s">$50K – $250K</button>
+        <button class="pill" data-val="m">$250K – $750K</button>
+        <button class="pill" data-val="l">$750K – $2M</button>
+        <button class="pill" data-val="xl">$2M+</button>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <h4>Dilution</h4>
+      <div class="pill-row" data-filter="dilution">
+        <button class="pill" data-tone="green" data-val="non">Non-dilutive</button>
+        <button class="pill" data-val="dilutive">Equity</button>
+        <button class="pill" data-tone="green" data-val="zero">Equity-free</button>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <h4>Citizenship gate</h4>
+      <div class="pill-row" data-filter="visa">
+        <button class="pill" data-val="open">No gate</button>
+        <button class="pill" data-val="gated">US-citizen req.</button>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <h4>Location</h4>
+      <div class="pill-row" data-filter="loc">
+        <button class="pill" data-val="austin">Austin</button>
+        <button class="pill" data-val="bay">Bay Area</button>
+        <button class="pill" data-val="boston">Boston</button>
+        <button class="pill" data-val="nyc">NYC</button>
+        <button class="pill" data-val="remote">Remote</button>
+        <button class="pill" data-val="other">Other</button>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <h4>Window</h4>
+      <div class="pill-row" data-filter="when">
+        <button class="pill" data-val="rolling">Rolling</button>
+        <button class="pill" data-val="30d">≤ 30 days</button>
+        <button class="pill" data-val="90d">≤ 90 days</button>
+        <button class="pill" data-val="2026">2026</button>
+        <button class="pill" data-val="2027">2027</button>
+      </div>
+    </div>
+
+    <button class="reset" id="reset">Reset filters</button>
+    <div class="tally" id="tally"></div>
+  </aside>
+
+  <!-- ───────── MAIN STAGE ───────── -->
+  <main class="stage">
+    <div class="stage-head">
+      <div class="stage-title">
+        <h1>The capital <em>calendar</em>.</h1>
+        <p>Every program from the 17-report study, plotted by application window. Filter by tier, type, dilution, citizenship gate, location, or time. Click any row for details.</p>
+      </div>
+      <div class="view-toggle" id="viewToggle">
+        <button data-view="timeline" class="on">Timeline</button>
+        <button data-view="calendar">Calendar</button>
+        <button data-view="list">List</button>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><i class="sw t1"></i> Tier 1 — apply within 30 days</span>
+      <span><i class="sw t2"></i> Tier 2 — apply Q3 2026</span>
+      <span><i class="sw t3"></i> Tier 3 — deferred / passed</span>
+      <span style="margin-left:auto">●  point = single deadline ·  ━  bar = open window ·  ▶  fade = rolling</span>
+    </div>
+
+    <div id="view-timeline" style="margin-top:18px"></div>
+    <div id="view-calendar" class="hidden" style="margin-top:18px"></div>
+    <div id="view-list" class="hidden" style="margin-top:18px"></div>
+  </main>
+
+</div>
+
+<!-- ───────── MODAL ───────── -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal-wrap">
+    <div class="modal" id="modal">
+      <button class="close" id="modalClose">×</button>
+      <h2 id="m-name"></h2>
+      <div class="sub" id="m-sub"></div>
+      <div class="modal-tags" id="m-tags"></div>
+      <div class="modal-grid">
+        <div class="cell"><h6>Window</h6><p id="m-window"></p></div>
+        <div class="cell"><h6>Terms</h6><p id="m-terms"></p></div>
+        <div class="cell"><h6>Location</h6><p id="m-loc"></p></div>
+        <div class="cell"><h6>Citizenship</h6><p id="m-visa"></p></div>
+      </div>
+      <p class="note" id="m-note"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ───────────── DATA ─────────────
+   tier:      1 | 2 | 3
+   kind:      accelerator | fellowship | grant | vc | credits | defense | membership
+   dilution:  non | dilutive | zero
+   visa:      open | gated
+   loc:       austin | bay | boston | nyc | remote | other
+   start/end: ISO YYYY-MM-DD (omit for rolling)
+   rolling:   true if no fixed deadline
+*/
+const TODAY = new Date('2026-05-09');
+const TL_START = new Date('2026-05-01');
+const TL_END   = new Date('2027-09-30');
+
+const PROGRAMS = [
+  // ── TIER 1 ─────────────────────────────────────────────────────
+  { id:"nvidia",     name:"NVIDIA Inception",                org:"NVIDIA",
+    tier:1, kind:"credits", dilution:"non", visa:"open", loc:"remote", amount:"s",
+    rolling:true,
+    terms:"Up to $100K DGX Cloud + GTC demo + Cap Connect",
+    note:"The single highest-leverage credits play. Rolling, low-friction. Position KVASI as real-world counterpart to Cosmos sim eval. Apply this week." },
+  { id:"capfac",     name:"Capital Factory · All Access + CDI", org:"Capital Factory",
+    tier:1, kind:"membership", dilution:"zero", visa:"open", loc:"austin", amount:"m",
+    rolling:true,
+    terms:"Membership free → optional $250K credits for 1%",
+    note:"8th-floor Center for Defense Innovation co-locates DIU + AFWERX + AAL — largest US DoD innovation node under one roof. Anuj is already in Austin. Tour Tuesday." },
+  { id:"yc-f26",     name:"Y Combinator F26",                org:"YC",
+    tier:1, kind:"accelerator", dilution:"dilutive", visa:"open", loc:"bay", amount:"m",
+    start:"2026-08-01", end:"2026-08-15", point:"2026-08-15",
+    terms:"$125K @ 7% + $375K MFN; ~0.6–1% accept",
+    note:"YC's Robotics RFS targets exactly KVASI. Co-founder gap is the #1 silent kill. Submit 3–4 weeks early; use update feature for traction drops." },
+  { id:"nsf-pitch",  name:"NSF SBIR Project Pitch",          org:"NSF",
+    tier:1, kind:"grant", dilution:"non", visa:"gated", loc:"remote", amount:"m",
+    rolling:true,
+    terms:"$305K Phase I → $1.25M Phase II → +$500K IIb",
+    note:"3-week response. Robotics is named topic. Confirm 51% US-citizen ownership before applying." },
+  { id:"zfellows",   name:"Z Fellows",                        org:"Cory Levy",
+    tier:1, kind:"fellowship", dilution:"dilutive", visa:"open", loc:"remote", amount:"xs",
+    rolling:true,
+    terms:"$10K @ $1B cap + network",
+    note:"Weekly cohorts, fast yes/no, no opportunity cost." },
+  { id:"emergent",   name:"Emergent Ventures",               org:"Mercatus / Tyler Cowen",
+    tier:1, kind:"grant", dilution:"non", visa:"open", loc:"remote", amount:"xs",
+    rolling:true,
+    terms:"$5K–$50K, 3-question app",
+    note:"Fast, signal-positive, non-dilutive. Apply this month." },
+  { id:"unshackled", name:"Unshackled Ventures",             org:"Unshackled",
+    tier:1, kind:"vc", dilution:"dilutive", visa:"open", loc:"bay", amount:"m",
+    rolling:true,
+    terms:"$300–750K pre-seed; employer-of-record for O-1/H1B",
+    note:"100/100 visa filings success; robotics in portfolio (Daxo, Apolink). Most important visa runway play for Anuj." },
+  { id:"msfh",       name:"MS Founders Hub",                  org:"Microsoft",
+    tier:1, kind:"credits", dilution:"non", visa:"open", loc:"remote", amount:"s",
+    rolling:true,
+    terms:"$150K–$350K Azure (with Pegasus tier)",
+    note:"Self-serve. Stack on Inception. Pegasus tier unlocks M12 + 24-mo enterprise GTM." },
+  { id:"gcp-ai",     name:"GCP AI Tier",                      org:"Google",
+    tier:1, kind:"credits", dilution:"non", visa:"open", loc:"remote", amount:"m",
+    rolling:true,
+    terms:"$250K–$350K GCP credits",
+    note:"Self-serve. Stack on Inception + MS." },
+  { id:"hf-lerobot", name:"Hugging Face / LeRobot",          org:"Hugging Face",
+    tier:1, kind:"credits", dilution:"zero", visa:"open", loc:"remote", amount:"xs",
+    rolling:true,
+    terms:"Co-branded dataset listing + blog",
+    note:"Cheapest credibility win. Anuj's lineage. Co-author with Remi Cadene's team." },
+  { id:"o1a",        name:"O-1A Petition (file ASAP)",        org:"USCIS",
+    tier:1, kind:"grant", dilution:"non", visa:"open", loc:"remote", amount:"xs",
+    rolling:true,
+    terms:"~15-day premium processing",
+    note:"Not capital — but blocking precondition for full-time CEO role + accelerator participation. RSS/IROS pubs make Anuj a strong candidate. Counsel: Alma, Manifest, Stelmakh." },
+
+  // ── TIER 2 ─────────────────────────────────────────────────────
+  { id:"massrobo",   name:"MassRobotics Accelerator",         org:"MassRobotics",
+    tier:2, kind:"accelerator", dilution:"zero", visa:"open", loc:"boston", amount:"s",
+    start:"2026-09-01", end:"2026-10-31", point:"2026-10-31",
+    terms:"$100K, no dilution, 13 weeks",
+    note:"Cohort = your customer base. Equity-free is rare for accelerators. Apply Sep–Oct 26." },
+  { id:"hax",        name:"HAX (SOSV)",                       org:"SOSV",
+    tier:2, kind:"accelerator", dilution:"dilutive", visa:"open", loc:"other", amount:"m",
+    rolling:true,
+    terms:"$250K–$550K; 6-mo Newark residency",
+    note:"33–50% portfolio is robotics; supply-chain unmatched." },
+  { id:"skydeck",    name:"Berkeley SkyDeck",                  org:"UC Berkeley",
+    tier:2, kind:"accelerator", dilution:"dilutive", visa:"open", loc:"bay", amount:"s",
+    start:"2027-01-13", end:"2027-02-13", point:"2027-02-13",
+    terms:"$200K @ 7.5%; BAIR network",
+    note:"Apply Jan 13 – Feb 13 window. 600+ investor demo day." },
+  { id:"spc",        name:"SPC Founder Fellowship",            org:"South Park Commons",
+    tier:2, kind:"fellowship", dilution:"dilutive", visa:"open", loc:"bay", amount:"m",
+    start:"2026-07-01", end:"2026-09-30",
+    terms:"$400K @ 7% + guaranteed $600K next round",
+    note:"Strongest cultural fit for research→founder pivot. SPC ran Embodied AI hackathon May '26. Quarterly cohorts." },
+  { id:"neo",        name:"Neo Residency",                    org:"Ali Partovi",
+    tier:2, kind:"fellowship", dilution:"dilutive", visa:"open", loc:"bay", amount:"l",
+    start:"2026-06-01", end:"2026-08-31", point:"2026-08-31",
+    terms:"$750K uncapped SAFE; equity scales 0.75–5%",
+    note:"Cleanest terms in market. Partovi explicitly hunts technical founders (Cursor, Kalshi)." },
+  { id:"alchemist",  name:"Alchemist Accelerator",            org:"Alchemist",
+    tier:2, kind:"accelerator", dilution:"dilutive", visa:"open", loc:"bay", amount:"xs",
+    start:"2026-08-01", end:"2026-09-30",
+    terms:"$25K + ~5%, 6 months",
+    note:"Only accelerator with explicit enterprise-monetization mandate. Direct fit for KVASI's B2B nature." },
+  { id:"afwerx",     name:"AFWERX Open Topic",                org:"USAF",
+    tier:2, kind:"defense", dilution:"non", visa:"gated", loc:"remote", amount:"s",
+    start:"2026-07-01", end:"2026-09-15",
+    terms:"$75K Phase I → $1.7M Phase II → $1–15M STRATFI",
+    note:"Periodic open-topic windows. Requires US-citizen majority." },
+  { id:"diu",        name:"DIU CSO / MYSTIC DEPOT lineage",   org:"DIU",
+    tier:2, kind:"defense", dilution:"non", visa:"open", loc:"remote", amount:"l",
+    rolling:true,
+    terms:"OT contract; no citizenship gate",
+    note:"DIU + ODNI literally solicited 'vendor-agnostic AI eval harness' — KVASI is the answer. Submit unsolicited follow-on to AOI." },
+  { id:"nist-aisi",  name:"NIST AI Safety Institute",          org:"NIST",
+    tier:2, kind:"grant", dilution:"non", visa:"open", loc:"remote", amount:"m",
+    start:"2026-06-01", end:"2026-12-31",
+    terms:"From $10M congressional appropriation",
+    note:"KVASI's product *is* what NIST AISI funds. Highest strategic fit on the non-dilutive side." },
+  { id:"tedco",      name:"TEDCO Pre-Seed Builder Fund",      org:"TEDCO (MD)",
+    tier:2, kind:"vc", dilution:"non", visa:"open", loc:"other", amount:"m",
+    rolling:true,
+    terms:"Up to $750K convertible note",
+    note:"Requires Maryland entity (easy via UMD Discovery District). Anuj's UMD alum status helps." },
+  { id:"newlab",     name:"Newlab + NYCEDC Founder Fellowship", org:"Newlab",
+    tier:2, kind:"membership", dilution:"non", visa:"open", loc:"nyc", amount:"s",
+    start:"2026-11-01", end:"2026-12-31", point:"2026-12-31",
+    terms:"Newlab membership + up to $75K NYCEDC grant",
+    note:"84,000 sq ft pilot space; Kyber Labs (peer) is a member. NYCEDC March 2027 cohort." },
+  { id:"icorps",     name:"NSF I-Corps National Teams",       org:"NSF",
+    tier:2, kind:"grant", dilution:"non", visa:"open", loc:"remote", amount:"xs",
+    rolling:true,
+    terms:"$50K + 100 customer-discovery interviews",
+    note:"Sponsor via UMD or UT Austin. Perfect for KVASI's ICP-clarification phase." },
+  { id:"darpa-aie",  name:"DARPA AIE / FastTrack",            org:"DARPA",
+    tier:2, kind:"defense", dilution:"non", visa:"open", loc:"remote", amount:"l",
+    rolling:true,
+    terms:"~$1M up to 18 months",
+    note:"No citizenship gate. T&E-relevant programs run frequently." },
+  { id:"iqt",        name:"In-Q-Tel",                          org:"IQT",
+    tier:3, kind:"vc", dilution:"dilutive", visa:"open", loc:"other", amount:"l",
+    rolling:true,
+    terms:"Equity + work-product contract",
+    note:"Pursue once a USG customer exists. Anduril/Saronic precedent." },
+  { id:"converge",   name:"OpenAI Converge 3",                 org:"OpenAI Startup Fund",
+    tier:3, kind:"accelerator", dilution:"dilutive", visa:"open", loc:"bay", amount:"l",
+    start:"2026-10-01", end:"2026-12-31",
+    terms:"TBA; prior cohorts $1M",
+    note:"Not yet announced. OpenAI portfolio (Figure, 1X, PI) IS KVASI's customer base." },
+
+  // ── TIER 3 (deferred / track) ──────────────────────────────────
+  { id:"a16z",       name:"a16z Speedrun SR008",              org:"Andreessen Horowitz",
+    tier:3, kind:"accelerator", dilution:"dilutive", visa:"open", loc:"bay", amount:"l",
+    start:"2026-10-01", end:"2026-12-15",
+    terms:"$1M @ 6%",
+    note:"SR007 closed May 17 (missed). SR008 expected late 2026." },
+  { id:"techstars-space", name:"Techstars Space (LA)",         org:"Techstars",
+    tier:3, kind:"accelerator", dilution:"dilutive", visa:"open", loc:"other", amount:"s",
+    start:"2027-03-02", end:"2027-06-10",
+    terms:"$220K total; $20K @ 5% + $200K MFN",
+    note:"Defer to Spring 2027 cohort. Sponsors: USSF + JPL + Aerospace Corp + Starburst." },
+  { id:"sequoia-arc", name:"Sequoia Arc",                     org:"Sequoia",
+    tier:3, kind:"accelerator", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    start:"2026-09-01", end:"2026-10-31",
+    terms:"$1M – $5M",
+    note:"Wait until 3+ paying customers. Fall '26 target." },
+
+  // ── FUNDING-ONLY FUNDS (no cohort, no program — pure capital) ──
+  { id:"goose",      name:"Goose Capital (Houston)",          org:"Goose Capital",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"other", amount:"l",
+    rolling:true,
+    terms:"$500K–$2M check",
+    note:"Breakthrough-tech thesis; WCB Robotics in portfolio." },
+  { id:"atxvp",      name:"ATX Venture Partners",             org:"ATX VP",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"austin", amount:"m",
+    rolling:true,
+    terms:"Pre-seed/seed checks $250K–$1M",
+    note:"Rendezvous Robotics (defense adjacency) in portfolio. Local Austin." },
+  { id:"toyota",     name:"Toyota Ventures Frontier",         org:"Toyota Ventures",
+    tier:2, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$1–10M strategic check",
+    note:"Frontier Fund explicitly funds embodied AI. Strategic sleeve for Series Seed. Warm intro path via Lucky Robots." },
+  { id:"lux",        name:"Lux Capital",                       org:"Lux",
+    tier:2, kind:"fund", dilution:"dilutive", visa:"open", loc:"nyc", amount:"xl",
+    rolling:true,
+    terms:"$1–10M lead seed; $5M+ Series A",
+    note:"Backed Skild AI (closest customer). Top lead candidate for priced round." },
+  { id:"crv",        name:"CRV",                               org:"CRV",
+    tier:2, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$1–10M lead seed; $5M+ Series A",
+    note:"Backed both Encord (closest pitch comp) AND Skild (closest customer). Single highest-leverage VC outreach." },
+  { id:"founders-fund", name:"Founders Fund",                 org:"Founders Fund",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$2M+ seed; FF Science vehicle for deep tech",
+    note:"Anduril, Palantir, SpaceX-adjacent thesis. American dynamism + frontier. Trae Stephens is the partner to target for defense angle." },
+  { id:"a16z-am-dyn", name:"a16z American Dynamism",           org:"Andreessen Horowitz",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$2M+ seed; $10M+ Series A",
+    note:"Katherine Boyle / David Ulevitch. Defense + national-priority robotics. Direct path once T&E pivot is validated." },
+  { id:"shield-cap", name:"Shield Capital",                    org:"Shield Capital",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$2–15M defense-tech checks",
+    note:"Phil Bronner. Pure-play national-security fund. Pursue alongside Founders Fund / 8VC for defense round." },
+  { id:"frontier-fund", name:"America's Frontier Fund",        org:"AFF",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"other", amount:"xl",
+    rolling:true,
+    terms:"$5M+ critical-tech checks",
+    note:"Eric Schmidt-backed. Critical and emerging tech mandate aligned with NSF/DoD priorities. Long sales cycle." },
+  { id:"8vc",        name:"8VC",                               org:"8VC",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"austin", amount:"xl",
+    rolling:true,
+    terms:"$2–10M lead seed/A",
+    note:"Joe Lonsdale (Austin). Backed Anduril, Saronic, Palantir alumni. Local + defense overlap." },
+  { id:"khosla",     name:"Khosla Ventures",                  org:"Khosla",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$1–5M seed; bigger Series A",
+    note:"Backed Skild AI ($300M Series A 2024). Direct robotics thesis at frontier-model layer." },
+  { id:"eclipse",    name:"Eclipse Ventures",                  org:"Eclipse",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$3M+ seed; specialist hardware/industrial",
+    note:"Lior Susan. Industrial automation + frontier hardware. Bright Machines, Owl, Ouster portfolio." },
+  { id:"schematic",  name:"Schematic Ventures",                org:"Schematic",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"l",
+    rolling:true,
+    terms:"$500K–$2M pre-seed/seed lead",
+    note:"Julian Counihan. Supply chain + robotics + autonomous systems thesis. Skip Transport, Path Robotics, Outrider." },
+  { id:"conviction", name:"Conviction Partners",               org:"Conviction",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$1–10M, AI infra focus",
+    note:"Sarah Guo. AI-infra thesis (Mistral, Sierra). Less robotics-native but infra narrative fit." },
+  { id:"radical",    name:"Radical Ventures",                  org:"Radical",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"other", amount:"xl",
+    rolling:true,
+    terms:"$2–10M seed/A in AI",
+    note:"Jordan Jacobs (Toronto). Cohere, Waabi, Twelve Labs. AI + autonomy bridges." },
+  { id:"innovation-endeavors", name:"Innovation Endeavors",    org:"Innovation Endeavors",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$2–10M seed/A",
+    note:"Eric Schmidt's fund. Backed Uber Freight, Anyscale, Saildrone, Niantic. Deep-tech operator network." },
+  { id:"dcvc",       name:"DCVC (Data Collective)",            org:"DCVC",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$3M+ seed lead, deep-tech focus",
+    note:"Matt Ocko. Pivotal in industrial-AI thesis: Pivotal Commware, Anduril (early), Capella Space. Deep T&E narrative receptive." },
+  { id:"bmw-i",      name:"BMW i Ventures",                    org:"BMW",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"l",
+    rolling:true,
+    terms:"$1–5M strategic check",
+    note:"Mobility + robotics + AV strategic. Customer-pipeline value beyond capital." },
+  { id:"trucks-vc",  name:"Trucks Venture Capital",            org:"Trucks VC",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"l",
+    rolling:true,
+    terms:"$500K–$2M seed",
+    note:"Reilly Brennan. Mobility + transportation autonomy thesis." },
+  { id:"day-one",    name:"Day One Ventures · First Check",   org:"Day One",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"s",
+    rolling:true,
+    terms:"$100K + PR/marketing support",
+    note:"Masha Bucher. Quarterly First Check program. PR is a real moat for early stage." },
+  { id:"liquid2",    name:"Liquid 2 Ventures",                  org:"Liquid 2",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"l",
+    rolling:true,
+    terms:"$500K–$2M pre-seed lead",
+    note:"Joe Montana (yes). Generalist pre-seed; high check-to-decision speed." },
+  { id:"susa",       name:"Susa Ventures",                    org:"Susa",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"l",
+    rolling:true,
+    terms:"$1–3M seed lead",
+    note:"Eva Ho / Leo Polovets. Data/infra thesis. Robinhood, Flexport seed." },
+  { id:"floodgate",  name:"Floodgate",                         org:"Floodgate",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"l",
+    rolling:true,
+    terms:"$1–3M pre-seed/seed lead",
+    note:"Mike Maples Jr. 'Thunder Lizards' philosophy — backs category-defining technical bets." },
+  { id:"slow",       name:"Slow Ventures",                    org:"Slow",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"l",
+    rolling:true,
+    terms:"$500K–$3M seed",
+    note:"Sam Lessin. Generalist; strong on contrarian deep-tech bets." },
+  { id:"hyphen",     name:"Hyphen Capital",                   org:"Hyphen",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"l",
+    rolling:true,
+    terms:"$100K–$4.5M, AAPI founder lead",
+    note:"Backs Asian-American founders. Most relevant AAPI capital pool given Anuj + co-founder ethnicity." },
+  { id:"gold-house", name:"Gold House Ventures",              org:"Gold House",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"m",
+    rolling:true,
+    terms:"$30M fund; $250K–$2M checks",
+    note:"AAPI founder fund; LPs include NEA, Bain, Lightspeed (warm-intro path)." },
+  { id:"initialized", name:"Initialized Capital",              org:"Initialized",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$3–8M lead seed",
+    note:"Garry Tan's old fund (now run by Brett Gibson). Strong YC alumni network." },
+  { id:"general-cat", name:"General Catalyst",                 org:"General Catalyst",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$3M+ seed, $10M+ Series A",
+    note:"Hemant Taneja. Strong defense + applied-AI thesis post-2024." },
+  { id:"bvp",        name:"Bessemer Venture Partners",         org:"BVP",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$2M+ seed, multi-stage",
+    note:"Has published deep-tech founder data showing PhD-led startups raise on better terms. Receptive to research-spinout narratives." },
+  { id:"sequoia",    name:"Sequoia Capital (direct)",          org:"Sequoia",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$3–10M seed; multi-stage",
+    note:"Skip Arc — go direct via warm intro post-traction. Backed Physical Intelligence (KVASI's customer)." },
+  { id:"nea",        name:"NEA",                                org:"NEA",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$3–10M seed; large Series A+",
+    note:"Aaron Jacobson. Backed Diligent Robotics (Austin). Robotics + dev tools thesis." },
+  { id:"lightspeed", name:"Lightspeed Venture Partners",       org:"Lightspeed",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$3M+ seed, multi-stage",
+    note:"Backed Saronic (Austin defense robotics). Local-network warm intro available." },
+  { id:"greylock",   name:"Greylock",                          org:"Greylock",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$3M+ seed, Series A+",
+    note:"Reid Hoffman / Saam Motamedi. Strong AI infra & dev-tools network." },
+  { id:"spark",      name:"Spark Capital",                     org:"Spark",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$3M+ seed; multi-stage",
+    note:"Nabeel Hyatt. Generalist + AI infra; backed Cresta, Discord. Less robotics-native." },
+  { id:"felicis",    name:"Felicis Ventures",                  org:"Felicis",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"xl",
+    rolling:true,
+    terms:"$2–6M seed/A",
+    note:"Aydin Senkut. Backed Adept, Runway, Notion. AI infra-friendly." },
+  { id:"tribe",      name:"Tribe Capital",                     org:"Tribe",
+    tier:3, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"l",
+    rolling:true,
+    terms:"$1–5M seed; data-driven thesis",
+    note:"Arjun Sethi. Backed Bolt, Slack early. Quantitative diligence — show metrics-rich pitch." },
+  { id:"angels",     name:"Angel Network · Karpathy / Abbeel / Levine / Finn / Naval / Gil", org:"Various",
+    tier:1, kind:"fund", dilution:"dilutive", visa:"open", loc:"bay", amount:"s",
+    rolling:true,
+    terms:"$25K–$250K angel checks",
+    note:"Highest signal-to-dollar for embodied AI. Karpathy + Abbeel + Levine + Finn + Naval + Elad Gil + Lachy Groom (PI co-founder) + Trae Stephens. Each warm intro = $50–100M lead-VC pull." }
+];
+
+/* ───────────── STATE ───────────── */
+const state = {
+  q: "",
+  tier: new Set(),
+  kind: new Set(),
+  dilution: new Set(),
+  visa: new Set(),
+  loc: new Set(),
+  when: new Set(),
+  amount: new Set(),
+  view: "timeline"
+};
+
+/* ───────────── HELPERS ───────────── */
+const $  = (s, root=document) => root.querySelector(s);
+const $$ = (s, root=document) => [...root.querySelectorAll(s)];
+const fmtMonth = d => d.toLocaleDateString('en-US',{month:'short', year:'2-digit'});
+const monthsBetween = (a,b) => {
+  const out = [];
+  const cur = new Date(a.getFullYear(), a.getMonth(), 1);
+  while (cur <= b){
+    out.push(new Date(cur));
+    cur.setMonth(cur.getMonth()+1);
+  }
+  return out;
+};
+const MONTHS = monthsBetween(TL_START, TL_END);
+const totalDays = (TL_END - TL_START) / 86400000;
+const dayOffset = d => Math.max(0, Math.min(totalDays, (new Date(d) - TL_START) / 86400000));
+const dayPct    = d => (dayOffset(d) / totalDays) * 100;
+
+function inWindow(p){
+  if (state.when.size === 0) return true;
+  if (state.when.has("rolling") && p.rolling) return true;
+  const days = (d) => (new Date(d) - TODAY) / 86400000;
+  if (p.point){
+    const d = days(p.point);
+    if (state.when.has("30d") && d >= 0 && d <= 30) return true;
+    if (state.when.has("90d") && d >= 0 && d <= 90) return true;
+  }
+  if (p.start || p.end){
+    const s = p.start ? new Date(p.start) : TL_START;
+    const e = p.end   ? new Date(p.end)   : TL_END;
+    if (state.when.has("2026") && s.getFullYear()<=2026 && e.getFullYear()>=2026) return true;
+    if (state.when.has("2027") && s.getFullYear()<=2027 && e.getFullYear()>=2027) return true;
+  }
+  return false;
+}
+
+function passes(p){
+  if (state.q){
+    const hay = (p.name+" "+p.org+" "+p.note).toLowerCase();
+    if (!hay.includes(state.q.toLowerCase())) return false;
+  }
+  if (state.tier.size && !state.tier.has(String(p.tier))) return false;
+  if (state.kind.size && !state.kind.has(p.kind)) return false;
+  if (state.dilution.size && !state.dilution.has(p.dilution)) return false;
+  if (state.visa.size && !state.visa.has(p.visa)) return false;
+  if (state.loc.size && !state.loc.has(p.loc)) return false;
+  if (state.amount.size && !state.amount.has(p.amount)) return false;
+  if (!inWindow(p)) return false;
+  return true;
+}
+
+function whenText(p){
+  if (p.rolling) return "Rolling · apply anytime";
+  if (p.point && (!p.start || p.start === p.point)){
+    return "Deadline · " + new Date(p.point).toLocaleDateString('en-US',{month:'short', day:'numeric', year:'numeric'});
+  }
+  if (p.start && p.end){
+    return new Date(p.start).toLocaleDateString('en-US',{month:'short', day:'numeric'}) +
+           " – " +
+           new Date(p.end).toLocaleDateString('en-US',{month:'short', day:'numeric', year:'numeric'});
+  }
+  return "TBD";
+}
+
+/* ───────────── TIMELINE ───────────── */
+function renderTimeline(rows){
+  const months = MONTHS;
+  const monthsHTML = months.map((m,i)=>{
+    const isQuarter = m.getMonth() % 3 === 0;
+    const lbl = (m.getMonth()===0)
+      ? `<b>${m.getFullYear()}</b>`
+      : m.toLocaleDateString('en-US',{month:'short'}).toUpperCase();
+    return `<div class="tl-month ${isQuarter?'q-mark':''}">${lbl}</div>`;
+  }).join("");
+
+  const todayPct = dayPct(TODAY);
+
+  const rowsHTML = rows.map(p=>{
+    let bar = "";
+    if (p.rolling){
+      bar = `<div class="tl-bar" data-kind="rolling" data-tier="${p.tier}" data-id="${p.id}"
+              style="left:${dayPct(TODAY)}%; width:${100-dayPct(TODAY)}%">${p.name}</div>`;
+    } else if (p.start && p.end){
+      const left = dayPct(p.start);
+      const width = Math.max(2, dayPct(p.end) - left);
+      bar = `<div class="tl-bar" data-tier="${p.tier}" data-id="${p.id}"
+              style="left:${left}%; width:${width}%">${p.name}</div>`;
+    } else if (p.point){
+      bar = `<div class="tl-bar" data-kind="point" data-tier="${p.tier}" data-id="${p.id}"
+              title="${p.name}" style="left:calc(${dayPct(p.point)}% - 7px)"></div>`;
+    }
+
+    const cells = months.map(()=>`<div class="gridcell"></div>`).join("");
+    return `
+      <div class="tl-row">
+        <div class="tl-label" data-tier="${p.tier}" data-id="${p.id}">
+          <div class="nm">${p.name}</div>
+          <div class="meta"><span class="dot"></span>${p.org} · ${p.kind}</div>
+        </div>
+        <div class="tl-track">
+          ${cells}
+          <div class="today" style="left:${todayPct}%"></div>
+          ${bar}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  if (!rows.length){
+    return `<div class="empty">No programs match your filters.</div>`;
+  }
+
+  return `
+    <div class="timeline">
+      <div class="timeline-scroll">
+        <div class="timeline-grid" style="--months:${months.length}">
+          <div></div>
+          <div class="tl-months">${monthsHTML}</div>
+          ${rowsHTML}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ───────────── CALENDAR ───────────── */
+function renderCalendar(rows){
+  const months = MONTHS;
+  const cells = months.map(m=>{
+    const ym = m.getFullYear()*12 + m.getMonth();
+    const events = rows.filter(p=>{
+      if (p.rolling) return false;
+      if (p.point){
+        const d = new Date(p.point);
+        return d.getFullYear()*12 + d.getMonth() === ym;
+      }
+      if (p.start){
+        const s = new Date(p.start);
+        const e = p.end ? new Date(p.end) : s;
+        const sym = s.getFullYear()*12 + s.getMonth();
+        const eym = e.getFullYear()*12 + e.getMonth();
+        return ym >= sym && ym <= eym;
+      }
+      return false;
+    });
+    const isToday = (TODAY.getFullYear()===m.getFullYear() && TODAY.getMonth()===m.getMonth());
+    const evHTML = events.map(p=>`
+      <div class="cal-event" data-tier="${p.tier}" data-id="${p.id}">
+        <div class="marker"></div>
+        <div>
+          <div class="nm">${p.name}</div>
+          <div class="det">${whenText(p)}</div>
+        </div>
+      </div>
+    `).join("") || `<div class="det" style="color:var(--ink-3); font-size:11px">— quiet month —</div>`;
+    return `
+      <div class="cal-month ${isToday?'today':''}">
+        <h5>${m.toLocaleDateString('en-US',{month:'long'})} <span>${m.getFullYear()}</span></h5>
+        ${evHTML}
+      </div>
+    `;
+  }).join("");
+
+  // rolling sidebar
+  const rolling = rows.filter(p=>p.rolling);
+  const rollingHTML = rolling.length ? `
+    <div style="margin-bottom:18px; padding:14px 16px; border:1px dashed var(--line-2); border-radius: var(--r-2); background: linear-gradient(180deg, #fff, #faf7f0)">
+      <h5 style="margin:0 0 8px; font-size:11px; letter-spacing:.13em; text-transform:uppercase; color:var(--ink-3)">Rolling — apply anytime · ${rolling.length}</h5>
+      <div style="display:flex; flex-wrap:wrap; gap:6px">
+        ${rolling.map(p=>`<span class="tag" data-id="${p.id}" style="font-size:11.5px; padding:5px 10px; background: var(--paper); border:1px solid var(--line); border-radius: 99px; cursor:pointer">${p.name}</span>`).join("")}
+      </div>
+    </div>` : "";
+
+  if (!rows.length) return `<div class="empty">No programs match your filters.</div>`;
+
+  return `<div class="cal">${rollingHTML}<div class="cal-grid">${cells}</div></div>`;
+}
+
+/* ───────────── LIST ───────────── */
+function renderList(rows){
+  if (!rows.length) return `<div class="empty">No programs match your filters.</div>`;
+  const sorted = [...rows].sort((a,b)=>{
+    const ad = a.point ? new Date(a.point).getTime() : (a.start ? new Date(a.start).getTime() : Infinity);
+    const bd = b.point ? new Date(b.point).getTime() : (b.start ? new Date(b.start).getTime() : Infinity);
+    return ad - bd;
+  });
+  return `<div class="list">${sorted.map(p=>`
+    <div class="list-row" data-tier="${p.tier}" data-id="${p.id}">
+      <div class="tier-bullet"></div>
+      <div class="nm">${p.name}<small>${p.org}</small></div>
+      <div class="meta">${p.kind} · ${p.dilution==="non"?"non-dilutive":p.dilution==="zero"?"equity-free":"equity"}</div>
+      <div class="when"><b>${whenText(p)}</b></div>
+      <div class="arrow">→</div>
+    </div>
+  `).join("")}</div>`;
+}
+
+/* ───────────── MODAL ───────────── */
+function openModal(id){
+  const p = PROGRAMS.find(x=>x.id===id);
+  if (!p) return;
+  $("#m-name").textContent  = p.name;
+  $("#m-sub").textContent   = p.org;
+  $("#m-window").textContent= whenText(p);
+  $("#m-terms").textContent = p.terms;
+  $("#m-loc").textContent   = ({austin:"Austin",bay:"Bay Area",boston:"Boston",nyc:"NYC",remote:"Remote / online",other:"Other"})[p.loc] || p.loc;
+  $("#m-visa").textContent  = p.visa==="gated" ? "Requires US-citizen ≥51% ownership" : "No citizenship gate";
+  $("#m-note").textContent  = p.note;
+
+  const tags = [];
+  tags.push(`<span class="tag" data-tone="${p.tier===1?'accent':p.tier===2?'amber':''}">Tier ${p.tier}</span>`);
+  tags.push(`<span class="tag">${p.kind}</span>`);
+  if (p.dilution==="non")  tags.push(`<span class="tag" data-tone="green">non-dilutive</span>`);
+  if (p.dilution==="zero") tags.push(`<span class="tag" data-tone="green">equity-free</span>`);
+  if (p.dilution==="dilutive") tags.push(`<span class="tag">equity</span>`);
+  if (p.visa==="gated") tags.push(`<span class="tag" data-tone="amber">US-citizen req.</span>`);
+  if (p.rolling) tags.push(`<span class="tag">rolling</span>`);
+  const amtLbl = ({xs:"≤ $50K", s:"$50K–$250K", m:"$250K–$750K", l:"$750K–$2M", xl:"$2M+"})[p.amount];
+  if (amtLbl) tags.push(`<span class="tag" data-tone="accent">${amtLbl}</span>`);
+  $("#m-tags").innerHTML = tags.join("");
+
+  $("#modalBg").classList.add("on");
+}
+$("#modalBg").addEventListener("click", e => {
+  if (e.target.id === "modalBg") $("#modalBg").classList.remove("on");
+});
+$("#modalClose").addEventListener("click", ()=> $("#modalBg").classList.remove("on"));
+document.addEventListener("keydown", e => { if (e.key==="Escape") $("#modalBg").classList.remove("on") });
+
+/* ───────────── RENDER ROOT ───────────── */
+function render(){
+  const rows = PROGRAMS.filter(passes);
+
+  $("#view-timeline").innerHTML = renderTimeline(rows);
+  $("#view-calendar").innerHTML = renderCalendar(rows);
+  $("#view-list").innerHTML     = renderList(rows);
+
+  // tally
+  const counts = {1:0,2:0,3:0};
+  rows.forEach(p=> counts[p.tier]++);
+  $("#tally").innerHTML = `<b>${rows.length}</b> of ${PROGRAMS.length} programs ·
+    <span style="color:var(--accent)">●</span>${counts[1]} now ·
+    <span style="color:var(--amber)">●</span>${counts[2]} Q3 ·
+    <span style="color:var(--ink-3)">●</span>${counts[3]} defer`;
+
+  // wire up clicks
+  $$("[data-id]").forEach(el=>{
+    el.addEventListener("click", ()=> openModal(el.dataset.id));
+  });
+}
+
+/* ───────────── WIRE FILTERS ───────────── */
+$$(".pill-row .pill").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    const filter = btn.parentElement.dataset.filter;
+    const val = btn.dataset.val;
+    const set = state[filter];
+    if (set.has(val)){ set.delete(val); btn.classList.remove("on") }
+    else             { set.add(val);    btn.classList.add("on") }
+    render();
+  });
+});
+$("#q").addEventListener("input", e=>{
+  state.q = e.target.value.trim();
+  render();
+});
+$("#reset").addEventListener("click", ()=>{
+  state.q = "";
+  ["tier","kind","dilution","visa","loc","when","amount"].forEach(k=> state[k].clear());
+  $("#q").value = "";
+  $$(".pill.on").forEach(p=>p.classList.remove("on"));
+  render();
+});
+$$("#viewToggle button").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    $$("#viewToggle button").forEach(b=>b.classList.remove("on"));
+    btn.classList.add("on");
+    state.view = btn.dataset.view;
+    ["timeline","calendar","list"].forEach(v=>{
+      $("#view-"+v).classList.toggle("hidden", v !== state.view);
+    });
+  });
+});
+
+render();
+</script>
+</body>
+</html>
